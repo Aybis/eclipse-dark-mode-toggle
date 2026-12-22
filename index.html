@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Eclipse Dark-to-Light Mode Toggle</title>
+  <link rel="stylesheet" href="styles.css?v=2">
+</head>
+<body>
+  <canvas id="bg-canvas" aria-hidden="true"></canvas>
+
+  <main class="stage">
+    <div class="toggle-wrap">
+      <button
+        id="theme-toggle"
+        class="toggle-track"
+        role="switch"
+        aria-checked="false"
+        aria-label="Toggle light mode"
+        type="button"
+      >
+        <span class="track-tint" aria-hidden="true"></span>
+        <span class="track-sheen" aria-hidden="true"></span>
+
+        <!-- Left static faint sun outline (visible in dark mode) -->
+        <span class="track-icon track-icon-sun" id="track-sun" aria-hidden="true">
+          <svg viewBox="0 0 64 64" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round">
+            <circle cx="32" cy="32" r="8.2" />
+            <line x1="32" y1="12" x2="32" y2="17" />
+            <line x1="32" y1="47" x2="32" y2="52" />
+            <line x1="12" y1="32" x2="17" y2="32" />
+            <line x1="47" y1="32" x2="52" y2="32" />
+            <line x1="17.86" y1="17.86" x2="21.39" y2="21.39" />
+            <line x1="42.61" y1="42.61" x2="46.14" y2="46.14" />
+            <line x1="46.14" y1="17.86" x2="42.61" y2="21.39" />
+            <line x1="21.39" y1="42.61" x2="17.86" y2="46.14" />
+          </svg>
+        </span>
+
+        <!-- Right static outline crescent moon (visible in light mode) -->
+        <span class="track-icon track-icon-moon" id="track-moon" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round">
+            <path d="M20.35 14.35A8.5 8.5 0 0 1 9.65 3.65a8.5 8.5 0 1 0 10.7 10.7Z" />
+          </svg>
+        </span>
+
+        <!-- Sliding liquid-glass circular lens knob -->
+        <div class="toggle-knob" id="toggle-knob" aria-hidden="true">
+          <span class="knob-glass"></span>
+          <span class="knob-caustic"></span>
+          <span class="knob-eclipse-glow"></span>
+          <span class="knob-rim"></span>
+
+          <svg id="morph-icon" class="morph-icon" viewBox="0 0 64 64">
+            <defs>
+              <mask id="eclipse-mask">
+                <rect x="0" y="0" width="64" height="64" fill="#ffffff" />
+                <circle id="mask-occluder" cx="38.5" cy="26.5" r="10.6" fill="#000000" />
+              </mask>
+              <filter id="corona-blur" x="-60%" y="-60%" width="220%" height="220%">
+                <feGaussianBlur stdDeviation="2.6" result="blur" />
+                <feMerge>
+                  <feMergeNode in="blur" />
+                  <feMergeNode in="SourceGraphic" />
+                </feMerge>
+              </filter>
+            </defs>
+
+            <!-- Soft golden halo behind eclipsed disc -->
+            <circle
+              id="corona-ring"
+              cx="32"
+              cy="32"
+              r="11.5"
+              fill="none"
+              stroke="#ffe8b8"
+              stroke-width="1.6"
+              opacity="0"
+              filter="url(#corona-blur)"
+            />
+
+            <!-- 8 radial sun rays emerging just past eclipse midpoint -->
+            <g id="sun-rays" stroke="#ffe8b8" stroke-width="2.5" stroke-linecap="round" opacity="0">
+              <line data-angle="0" x1="32" y1="16.5" x2="32" y2="10.5" />
+              <line data-angle="45" x1="32" y1="16.5" x2="32" y2="10.5" />
+              <line data-angle="90" x1="32" y1="16.5" x2="32" y2="10.5" />
+              <line data-angle="135" x1="32" y1="16.5" x2="32" y2="10.5" />
+              <line data-angle="180" x1="32" y1="16.5" x2="32" y2="10.5" />
+              <line data-angle="225" x1="32" y1="16.5" x2="32" y2="10.5" />
+              <line data-angle="270" x1="32" y1="16.5" x2="32" y2="10.5" />
+              <line data-angle="315" x1="32" y1="16.5" x2="32" y2="10.5" />
+            </g>
+
+            <!-- Main celestial disc masked by occluder: moon -> eclipse ring -> solid sun core -->
+            <circle
+              id="celestial-disc"
+              cx="32"
+              cy="32"
+              r="11.5"
+              fill="#ffffff"
+              mask="url(#eclipse-mask)"
+            />
+          </svg>
+        </div>
+      </button>
+    </div>
+
+    <!-- Subtle glassmorphic inspector HUD -->
+    <aside class="hud" aria-label="Transition inspector controls">
+      <button id="hud-toggle-btn" class="hud-btn" type="button">
+        Toggle Dark / Light
+      </button>
+
+      <div class="hud-divider" aria-hidden="true"></div>
+
+      <div class="hud-speeds" role="group" aria-label="Playback speed">
+        <button class="speed-btn" data-speed="0.25" type="button">0.25&times;</button>
+        <button class="speed-btn" data-speed="0.5" type="button">0.5&times;</button>
+        <button class="speed-btn is-active" data-speed="1" type="button">1&times;</button>
+      </div>
+
+      <div class="hud-divider" aria-hidden="true"></div>
+
+      <label class="hud-scrubber" for="scrubber">
+        <span class="hud-phase" id="phase-label">Dark</span>
+        <input
+          id="scrubber"
+          type="range"
+          min="0"
+          max="1000"
+          step="1"
+          value="0"
+          aria-label="Scrub transition progress"
+        />
+        <span class="hud-pct" id="phase-pct">0%</span>
+      </label>
+    </aside>
+  </main>
+
+  <script src="shader.js?v=2"></script>
+  <script src="main.js?v=3"></script>
+</body>
+</html>
